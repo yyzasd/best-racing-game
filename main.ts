@@ -12,7 +12,7 @@
 // never the current time, never a random value, and it clears the output
 // directory first so a stale file from an earlier run cannot leak in.
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
@@ -33,8 +33,19 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-rmSync(out, { recursive: true, force: true });
+// Clear the output directory's CONTENTS, never the directory itself:
+// in the grading sandbox /output is a mount point — the program may
+// write files inside it but may not delete, rename or recreate /output
+// itself (rmSync('/output') fails with EACCES and the run exits 1).
+// Locally MAKEFUN_OUTPUT_DIR=out is an ordinary directory, which is why
+// the old rmSync(out) worked here but failed in the sandbox. Listing the
+// entries and removing each one keeps the mount point intact while still
+// guaranteeing no stale file from an earlier run can leak into the
+// second, byte-identical run.
 mkdirSync(out, { recursive: true });
+for (const entry of readdirSync(out)) {
+  rmSync(join(out, entry), { recursive: true, force: true });
+}
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) {
