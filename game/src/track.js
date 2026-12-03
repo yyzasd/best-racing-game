@@ -132,6 +132,9 @@ export function buildTrack(seed = 20261203) {
     tireStacks.push({ x: p[0] + dx * off, y: p[1] + dy * off, size: 13 });
   }
 
+  // The stands are built once: the track draws them, and the decoration
+  // scatter keeps trees and rocks off them.
+  const grandstands = buildGrandstands(seed, { centre, count, cumulative, totalLength });
   const track = {
     centre,
     count,
@@ -141,10 +144,75 @@ export function buildTrack(seed = 20261203) {
     curbs,
     boostPads,
     tireStacks,
+    grandstands,
     groundBlotches: buildGroundBlotches(seed),
-    decorations: buildDecorations(seed, centre, cumulative, totalLength),
+    decorations: buildDecorations(seed, centre, cumulative, totalLength, grandstands),
   };
   return track;
+}
+
+// Two spectator stands with a crowd in them: a big one on the infield
+// side of the start straight, where the cover shot looks, and a smaller
+// one outside the Ember Hairpin, where the drift shot looks. The crowd
+// dots are seeded, so the same stand fills the same way every run.
+function buildGrandstands(seed, t) {
+  const rng = mulberry32(seed ^ 0x6a11);
+  const palette = ['#ff7a1a', '#19c2b8', '#ffd23e', '#f5f5f5', '#9b6bff', '#8fd400', '#ff5a5a', '#39d5ff'];
+  const stands = [];
+
+  function crowdFor(length, width) {
+    const crowd = [];
+    const rows = 4;
+    const cols = Math.floor((length - 20) / 14);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (rng() < 0.14) continue; // an empty seat here and there
+        crowd.push({
+          dx: -length / 2 + 12 + c * 14 + (rng() - 0.5) * 6,
+          dy: -width / 2 + 13 + r * 14 + (rng() - 0.5) * 5,
+          color: palette[Math.floor(rng() * palette.length)],
+        });
+      }
+    }
+    return crowd;
+  }
+
+  // Main stand: beside the start straight, infield side (north of the
+  // bottom straight, where the loop's interior is).
+  const s = pointAt(t, 0.045 * t.totalLength);
+  const nx = -Math.sin(s.angle);
+  const ny = Math.cos(s.angle);
+  const off = TRACK.width / 2 + 100;
+  stands.push({
+    x: s.x - nx * off,
+    y: s.y - ny * off,
+    angle: s.angle,
+    length: 460,
+    width: 78,
+    crowd: crowdFor(460, 78),
+  });
+
+  // Hairpin stand: outside the tightest corner, on the side the arc
+  // bulges toward (away from the chord), the way the tyre stacks sit.
+  const hp = pointAt(t, 0.66 * t.totalLength);
+  const ha = pointAt(t, 0.66 * t.totalLength - 140);
+  const hb = pointAt(t, 0.66 * t.totalLength + 140);
+  let dx = hp.x - (ha.x + hb.x) / 2;
+  let dy = hp.y - (ha.y + hb.y) / 2;
+  const len = Math.hypot(dx, dy) || 1;
+  dx /= len;
+  dy /= len;
+  const hpOff = TRACK.width / 2 + 88;
+  stands.push({
+    x: hp.x + dx * hpOff,
+    y: hp.y + dy * hpOff,
+    angle: hp.angle,
+    length: 300,
+    width: 70,
+    crowd: crowdFor(300, 70),
+  });
+
+  return stands;
 }
 
 // Large soft patches of varied grass tone, seeded so the ridge looks
@@ -167,16 +235,25 @@ function buildGroundBlotches(seed) {
 }
 
 // Trees, rocks and grass tufts scattered outside the ribbon, seeded so
-// every run of the game dresses the ridge the same way.
-function buildDecorations(seed, centre, cumulative, totalLength) {
+// every run of the game dresses the ridge the same way. Nothing is
+// planted on a grandstand (or right in front of it).
+function buildDecorations(seed, centre, cumulative, totalLength, stands = []) {
   const rng = mulberry32(seed);
   const items = [];
   const kinds = ['pine', 'pine', 'pine', 'rock', 'bush', 'bush', 'tuft', 'tuft', 'tuft'];
+  const onStand = (x, y) => stands.some((s) => {
+    const rx = x - s.x;
+    const ry = y - s.y;
+    const along = rx * Math.cos(s.angle) + ry * Math.sin(s.angle);
+    const across = -rx * Math.sin(s.angle) + ry * Math.cos(s.angle);
+    return Math.abs(along) < s.length / 2 + 24 && Math.abs(across) < s.width / 2 + 24;
+  });
   for (let tries = 0; tries < 900 && items.length < 150; tries++) {
     const x = range(rng, 60, WORLD.width - 60);
     const y = range(rng, 60, WORLD.height - 60);
     const near = nearestOnTrack(centre, cumulative, totalLength, x, y);
     if (near.distance < TRACK.width / 2 + 46) continue;
+    if (onStand(x, y)) continue;
     const kind = kinds[Math.floor(rng() * kinds.length)];
     items.push({
       kind,

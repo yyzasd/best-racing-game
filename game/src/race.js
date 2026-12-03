@@ -48,6 +48,7 @@ export function createRace(seed = 20261203) {
     muted: false,
     message: '',
     messageTime: 0,
+    lastPlayerPosition: 4,
     // Screen-space buttons the renderer lays out; main.js hit-tests them.
     buttons: [],
     // Hooks the shell (main.js) wires to audio.
@@ -86,6 +87,7 @@ export function resetGrid(race) {
   race.results = null;
   race.shake = 0;
   race.message = '';
+  race.lastPlayerPosition = 4;
 }
 
 export function startRace(race) {
@@ -145,6 +147,18 @@ function spawnParticles(race, car, events) {
         0.3 + race.rng() * 0.2, 3.5, '#39d5ff');
     }
   }
+  if (car.drifting && car.speed > 300) {
+    // White tyre smoke off the rear wheels while the slide lasts —
+    // the drift reads even with the sound off.
+    const backX = car.x - Math.cos(car.angle) * 15;
+    const backY = car.y - Math.sin(car.angle) * 15;
+    const side = race.rng() > 0.5 ? 1 : -1;
+    const nx = -Math.sin(car.angle) * side * 9;
+    const ny = Math.cos(car.angle) * side * 9;
+    push('smoke', backX + nx, backY + ny,
+      (race.rng() - 0.5) * 50, (race.rng() - 0.5) * 50,
+      0.7 + race.rng() * 0.5, 7 + race.rng() * 5, '#e8e8e8');
+  }
 }
 
 function updateParticles(race, dt) {
@@ -189,6 +203,10 @@ function checkLapAndFinish(race, car) {
     const boundary = car.lap * race.track.totalLength;
     if (car.raceDistance - boundary > -80 && car.raceDistance >= boundary) {
       completeLap(car, race.raceTime);
+      if (car.isPlayer && car.lap === RACE.laps) {
+        race.message = 'FINAL LAP!';
+        race.messageTime = 3;
+      }
       if (car.lap > RACE.laps && !car.finished) {
         car.finished = true;
         car.finishTime = race.raceTime;
@@ -279,6 +297,13 @@ export function updateRace(race, input, dt, audio) {
 
   positions(race);
   race.leaderDistance = Math.max(...race.cars.map((c) => c.raceDistance));
+  // A pass is worth a shout: the player sees the gain the moment it
+  // happens, not just on the position tower.
+  if (player.position < race.lastPlayerPosition) {
+    race.message = `P${player.position} — nice pass!`;
+    race.messageTime = 2.5;
+  }
+  race.lastPlayerPosition = player.position;
   updateParticles(race, dt);
   updateCamera(race.camera, player, dt, false);
 

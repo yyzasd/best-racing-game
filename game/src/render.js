@@ -99,6 +99,81 @@ function drawGround(ctx, race) {
       ctx.stroke();
     }
   }
+  drawGrandstands(ctx, race.track.grandstands);
+}
+
+// Spectator stands: a roofed block with rows of seats, a coloured crowd
+// in them, an EMBER RIDGE fascia facing the track, and a flag on a pole
+// at each end. All drawn, no images.
+function drawGrandstands(ctx, stands) {
+  for (const s of stands || []) {
+    ctx.save();
+    ctx.translate(s.x, s.y);
+    ctx.rotate(s.angle);
+    const L = s.length;
+    const W = s.width;
+    // Shadow under the block.
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    roundRect(ctx, -L / 2 + 4, -W / 2 + 6, L, W, 6);
+    ctx.fill();
+    // Seat rows.
+    ctx.fillStyle = '#23272e';
+    roundRect(ctx, -L / 2, -W / 2, L, W, 6);
+    ctx.fill();
+    for (let r = 0; r < 4; r++) {
+      ctx.fillStyle = '#2e333b';
+      ctx.fillRect(-L / 2 + 4, -W / 2 + 10 + r * 14, L - 8, 8);
+    }
+    // The crowd, one dot a head.
+    for (const fan of s.crowd) {
+      ctx.fillStyle = fan.color;
+      ctx.beginPath();
+      ctx.arc(fan.dx, fan.dy, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Roof: an orange band over the back edge, on two posts.
+    ctx.fillStyle = '#1b1e24';
+    ctx.fillRect(-L / 2 + 6, -W / 2 - 12, 4, 12);
+    ctx.fillRect(L / 2 - 10, -W / 2 - 12, 4, 12);
+    ctx.fillStyle = '#ff7a1a';
+    ctx.fillRect(-L / 2 - 6, -W / 2 - 18, L + 12, 10);
+    // Fascia facing the track, with the circuit's name on it. The
+    // frame is rotated by the stand's angle, so a stand facing the
+    // other way gets its text turned right-side up again.
+    ctx.fillStyle = '#0c0e11';
+    ctx.fillRect(-L / 2, W / 2 - 16, L, 16);
+    ctx.save();
+    ctx.translate(0, W / 2 - 8);
+    if (Math.cos(s.angle) < 0) ctx.rotate(Math.PI);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('EMBER RIDGE', 0, 0);
+    ctx.restore();
+    ctx.restore();
+
+    // A flag on a pole at each end, flying along the racing direction.
+    const fx = Math.cos(s.angle);
+    const fy = Math.sin(s.angle);
+    for (const end of [-1, 1]) {
+      const px = s.x + fx * (L / 2) * end;
+      const py = s.y + fy * (L / 2) * end;
+      ctx.strokeStyle = '#d8d8d8';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px, py - W / 2);
+      ctx.lineTo(px, py - W / 2 - 44);
+      ctx.stroke();
+      ctx.fillStyle = end < 0 ? '#ff7a1a' : '#111';
+      ctx.beginPath();
+      ctx.moveTo(px, py - W / 2 - 44);
+      ctx.lineTo(px + fx * 22, py - W / 2 - 37);
+      ctx.lineTo(px, py - W / 2 - 30);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
 }
 
 function drawTrack(ctx, race, time) {
@@ -314,6 +389,14 @@ function drawParticles(ctx, race) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size * (1.6 - alpha * 0.6), 0, Math.PI * 2);
       ctx.fill();
+    } else if (p.kind === 'smoke') {
+      // White tyre smoke: grows as it thins, so a slide leaves a
+      // cloud behind it instead of a wisp.
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = alpha * 0.32;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * (1.8 - alpha * 0.8), 0, Math.PI * 2);
+      ctx.fill();
     } else {
       ctx.fillStyle = p.color;
       ctx.globalAlpha = alpha;
@@ -339,6 +422,9 @@ function drawHud(ctx, race, w, h) {
   text(ctx, `LAP ${Math.min(player.lap, RACE.laps)}/${RACE.laps}`, pad + 16, pad + 34, 'bold 24px system-ui, sans-serif', '#fff');
   const posColor = player.position === 1 ? '#ffd23e' : '#fff';
   text(ctx, `P${player.position} / 4`, pad + 130, pad + 34, 'bold 24px system-ui, sans-serif', posColor);
+  if (player.lap >= RACE.laps && race.state === STATES.RACING) {
+    text(ctx, 'FINAL LAP', pad + 246, pad + 34, 'bold 20px system-ui, sans-serif', '#ffd23e');
+  }
   text(ctx, formatTime(race.raceTime), w / 2, pad + 30, 'bold 22px system-ui, sans-serif', '#fff', 'center');
   text(ctx, `BEST ${formatTime(player.bestLap)}`, w / 2, pad + 48, '13px system-ui, sans-serif', '#c8ccd4', 'center');
   // Speed readout, top right.
