@@ -7,9 +7,14 @@
 **Ember Ridge GP** — an original top-down 2D racing game. Three laps around
 the Ember Ridge circuit against three rivals who drive differently: Vex in
 the long-nosed dart, Moss in the punchy compact, Iris in the broad-winged
-wide-body. Brake early for the hairpin, slide the tail out for drift sparks,
-ride the glowing cyan boost pads, and stay off the grass — it dulls your
-steering and bleeds your speed.
+wide-body. Brake early for the Ember Hairpin, slide the tail out for drift
+sparks and twin skid marks, ride the glowing cyan boost pads, and stay off
+the grass — it dulls your steering and bleeds your speed.
+
+A close chase camera follows your car and looks ahead into the next corner,
+pulling back a little at full speed; the start gantry reads EMBER RIDGE over
+the chequered line, tyre stacks guard the sharpest apexes, and the countdown
+punches in giant 3-2-1-GO numerals over the grid.
 
 ## How to play
 
@@ -27,6 +32,12 @@ a live position tower and a minimap of the ridge. The field is kept close by
 rubber-banding, so the fight for the lead lasts all three laps. Cross the
 chequered line after lap 3 and the results table shows every driver's best
 lap and total time.
+
+The circuit is a paperclip with a sting: a long start straight, a fast
+right-hander up the right side, the tight Ember Hairpin doubling back across
+the top, an S through the middle and a sweeping left-hander back onto the
+straight — the hairpin and the esses are the braking corners, the straights
+are where the boost pads live.
 
 ## Run it
 

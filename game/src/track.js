@@ -8,26 +8,30 @@
 import { TRACK, WORLD } from './config.js';
 import { mulberry32, range } from './random.js';
 
-// Control points of the circuit, in world pixels. The shape is a lopsided
-// ridge loop: a fast top straight, a diving right-hander, a tight hairpin
-// at the bottom, an S through the middle and a kinked left side.
+// Control points of the circuit, in world pixels. The shape is a
+// paperclip with a sting: a long start straight along the bottom, a
+// fast right-hander up the right side, the tight Ember Hairpin doubling
+// back across the top, an S through the middle and a sweeping left
+// hander back onto the straight. The hairpin and the esses are the
+// braking corners; the straights are where the boost pads live.
 const CONTROL = [
-  [420, 620],
-  [700, 380],
-  [1080, 300],
-  [1450, 380],
-  [1750, 330],
-  [2050, 520],
-  [2120, 880],
-  [1900, 1120],
-  [1980, 1450],
-  [1650, 1620],
-  [1250, 1520],
-  [1180, 1180],
-  [820, 1120],
-  [760, 1420],
-  [430, 1380],
-  [300, 1000],
+  [480, 1620],
+  [920, 1640],
+  [1360, 1620],
+  [1760, 1550],
+  [2080, 1360],
+  [2200, 1060],
+  [2180, 780],
+  [2020, 600],
+  [1820, 580],
+  [1700, 720],
+  [1620, 950],
+  [1400, 1080],
+  [1180, 1000],
+  [780, 980],
+  [540, 1140],
+  [380, 1380],
+  [400, 1540],
 ];
 
 function catmullRom(p0, p1, p2, p3, t) {
@@ -101,6 +105,33 @@ export function buildTrack(seed = 20261203) {
     length: TRACK.boostPadLength,
   }));
 
+  // Tyre stacks guard the sharpest corners: at each tight apex a stack
+  // sits just outside the ribbon, on the side the arc bulges toward
+  // (away from the chord between the points either side of the apex),
+  // so a late braker meets rubber, not grass.
+  const tireStacks = [];
+  const peaks = [];
+  for (let i = 0; i < count; i += 2) {
+    if (Math.abs(curvatureAt(centre, i)) < 0.22) continue;
+    if (peaks.length && i - peaks[peaks.length - 1] < 40) continue;
+    peaks.push(i);
+  }
+  peaks.sort((a, b) => Math.abs(curvatureAt(centre, b)) - Math.abs(curvatureAt(centre, a)));
+  for (const i of peaks.slice(0, 6)) {
+    const p = centre[i];
+    const a = centre[(i - 10 + count) % count];
+    const b = centre[(i + 10) % count];
+    const mx = (a[0] + b[0]) / 2;
+    const my = (a[1] + b[1]) / 2;
+    let dx = p[0] - mx;
+    let dy = p[1] - my;
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len;
+    dy /= len;
+    const off = TRACK.width / 2 + 30;
+    tireStacks.push({ x: p[0] + dx * off, y: p[1] + dy * off, size: 13 });
+  }
+
   const track = {
     centre,
     count,
@@ -109,6 +140,7 @@ export function buildTrack(seed = 20261203) {
     halfWidth: TRACK.width / 2,
     curbs,
     boostPads,
+    tireStacks,
     groundBlotches: buildGroundBlotches(seed),
     decorations: buildDecorations(seed, centre, cumulative, totalLength),
   };

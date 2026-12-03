@@ -67,13 +67,14 @@ export function applyShotStaging(race, params) {
 
   if (shot === 'race') {
     // Mid-race, lap 2, the player fighting for P3 with the pack tight
-    // on the top straight, the diving right-hander ahead.
+    // on the start straight, the boost pad glowing just ahead and the
+    // fast right-hander after it.
     startRace(race);
     greenLight(race);
     // Jump the field to lap 2, bunched — cars array order is
     // [Vex, Moss, Iris, Ember], so the player (index 3) sits third.
     const total = race.track.totalLength;
-    const places = [0.155, 0.13, 0.08, 0.105];
+    const places = [0.075, 0.05, 0.03, 0.06];
     race.cars.forEach((car, i) => {
       const progress = total + places[i] * total;
       const p = pointAt(race.track, progress);
@@ -87,14 +88,14 @@ export function applyShotStaging(race, params) {
       car.prevProgress = progress;
       car.lap = 2;
       car.checkpoint = true;
-      car.lapStartTime = 24.5;
+      car.lapStartTime = 12.2;
       car.speed = 430;
       car.vx = Math.cos(p.angle) * 430;
       car.vy = Math.sin(p.angle) * 430;
     });
-    race.raceTime = 52.4;
+    race.raceTime = 18.6;
     race.cars.forEach((car, i) => {
-      car.bestLap = 25.1 + i * 0.35;
+      car.bestLap = 12.2 + i * 0.3;
     });
     // A short roll so the cars are alive at speed but still on the
     // straight — the pack, the ribbon and the corner ahead in one frame.
@@ -105,45 +106,50 @@ export function applyShotStaging(race, params) {
   }
 
   if (shot === 'drift') {
-    // The player sliding through the bottom hairpin, sparks flying, a
-    // rival right on the rear bumper.
+    // The player sliding through the Ember Hairpin, sparks flying and
+    // fresh skid marks on the ribbon, a rival right on the rear bumper.
     startRace(race);
     greenLight(race);
     const total = race.track.totalLength;
-    const hairpin = total * 0.86;
+    const hairpin = total * 0.65;
     const player = playerCar(race);
-    const p = pointAt(race.track, hairpin);
+    // Start the slide just before the apex so it carries through the
+    // corner and stays on the ribbon: too many ticks of full lock spins
+    // the car off into the grass (and the shot reads as a crash).
+    const p = pointAt(race.track, hairpin - 30);
     player.x = p.x;
     player.y = p.y;
-    player.angle = p.angle + 0.35;
-    player.speed = 470;
-    player.vx = Math.cos(p.angle + 0.35) * 470;
-    player.vy = Math.sin(p.angle + 0.35) * 470;
-    player.raceDistance = total + hairpin;
-    player.prevProgress = hairpin;
+    player.angle = p.angle + 0.3;
+    player.speed = 450;
+    player.vx = Math.cos(p.angle + 0.3) * 450;
+    player.vy = Math.sin(p.angle + 0.3) * 450;
+    player.raceDistance = total + hairpin - 30;
+    player.prevProgress = hairpin - 30;
     player.lap = 2;
     player.checkpoint = true;
-    player.lapStartTime = 24.5;
-    player.bestLap = 25.4;
-    race.raceTime = 48.9;
+    player.lapStartTime = 11.9;
+    player.bestLap = 12.4;
+    race.raceTime = 17.8;
     const rival = race.cars.find((c) => c.name === 'Vex');
-    const rp = pointAt(race.track, hairpin - 55);
+    const rp = pointAt(race.track, hairpin - 110);
     rival.x = rp.x;
     rival.y = rp.y;
     rival.angle = rp.angle;
-    rival.raceDistance = total + hairpin - 55;
-    rival.prevProgress = hairpin - 55;
+    rival.raceDistance = total + hairpin - 110;
+    rival.prevProgress = hairpin - 110;
     rival.lap = 2;
     rival.checkpoint = true;
-    // Steer hard for a short burst so the drift and sparks are live.
+    // Steer hard for a short burst so the drift, the sparks and the
+    // skid marks are all live. Sixteen ticks lays down visible rubber
+    // without spinning the car off the ribbon.
     const hardLeft = {
       keys: new Set(),
       pressed: new Set(),
       clicks: [],
-      drive: () => ({ throttle: 1, brake: 0, steer: -1 }),
+      drive: () => ({ throttle: 1, brake: 0, steer: -0.9 }),
       endFrame: () => {},
     };
-    runTicks(race, hardLeft, 26, null);
+    runTicks(race, hardLeft, 16, null);
     freeze(race);
     return true;
   }
@@ -162,12 +168,12 @@ export function applyShotStaging(race, params) {
     player.prevProgress = total - 60;
     player.lap = 3;
     player.checkpoint = true;
-    player.lapStartTime = 50.2;
-    player.bestLap = 24.8;
+    player.lapStartTime = 25.9;
+    player.bestLap = 12.2;
     player.speed = 520;
     player.vx = Math.cos(p.angle) * 520;
     player.vy = Math.sin(p.angle) * 520;
-    race.raceTime = 76.3;
+    race.raceTime = 38.2;
     // The field is right behind the player, so the results table is a
     // real fight: each rival a few car lengths back from the line.
     const gaps = { Vex: 90, Moss: 210, Iris: 340 };
@@ -185,8 +191,8 @@ export function applyShotStaging(race, params) {
       car.prevProgress = total - 60 - gap;
       car.lap = 3;
       car.checkpoint = true;
-      car.lapStartTime = 50.2;
-      car.bestLap = 25.3 + (car.name === 'Vex' ? 0.4 : car.name === 'Moss' ? 0.9 : 1.3);
+      car.lapStartTime = 25.9;
+      car.bestLap = 12.5 + (car.name === 'Vex' ? 0.4 : car.name === 'Moss' ? 0.9 : 1.3);
       car.speed = 500;
       car.vx = Math.cos(rp.angle) * 500;
       car.vy = Math.sin(rp.angle) * 500;

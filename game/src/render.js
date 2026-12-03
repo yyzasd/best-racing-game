@@ -8,6 +8,8 @@
 import { RACE, TRACK } from './config.js';
 import { startLine, pointAt } from './track.js';
 import { STATES, formatTime, playerCar } from './race.js';
+import { updateCamera } from './camera.js';
+import { drawSkidMarks } from './skidmarks.js';
 
 const HUD = {
   pad: 16,
@@ -159,7 +161,8 @@ function drawTrack(ctx, race, time) {
     ctx.restore();
   }
 
-  // Start/finish: a checkered band across the ribbon.
+  // Start/finish: a checkered band across the ribbon, with the
+  // Ember Ridge gantry standing just before it.
   const line = startLine(track);
   ctx.save();
   ctx.translate(line.x, line.y);
@@ -172,7 +175,39 @@ function drawTrack(ctx, race, time) {
       ctx.fillRect(-9 + r * 9, -TRACK.width / 2 + c * cell, 9, cell);
     }
   }
+  // Gantry posts and banner.
+  ctx.fillStyle = '#1b1e24';
+  ctx.fillRect(-28, -TRACK.width / 2 - 8, 10, 16);
+  ctx.fillRect(-28, TRACK.width / 2 - 8, 10, 16);
+  ctx.fillStyle = '#ff7a1a';
+  ctx.fillRect(-28, -TRACK.width / 2, 10, TRACK.width);
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.save();
+  ctx.translate(-23, 0);
+  ctx.rotate(Math.PI / 2);
+  ctx.fillText('EMBER RIDGE', 0, 0);
   ctx.restore();
+  ctx.restore();
+
+  // Tyre stacks guarding the sharpest corners.
+  for (const stack of track.tireStacks) {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.arc(stack.x + 2, stack.y + 3, stack.size, 0, Math.PI * 2);
+    ctx.fill();
+    for (const [ox, oy] of [[-7, -4], [7, -4], [0, 5]]) {
+      ctx.fillStyle = '#151515';
+      ctx.beginPath();
+      ctx.arc(stack.x + ox, stack.y + oy, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e8e6df';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
 }
 
 // One car, drawn by silhouette so the four read apart at a glance:
@@ -407,7 +442,18 @@ function drawCountdown(ctx, race, w, h) {
       ctx.stroke();
     }
   }
-  text(ctx, lights >= 3 ? 'GO!' : 'GET READY', cx, cy + 70, 'bold 30px system-ui, sans-serif', '#fff', 'center');
+  // Giant numeral: 3-2-1 punches in big, then GO! in green. The scale
+  // punch is what makes the start feel like a start.
+  const going = race.countdown <= 0.5;
+  const numeral = going ? 'GO!' : String(Math.max(1, Math.ceil(race.countdown)));
+  const frac = race.countdown - Math.floor(race.countdown);
+  const scale = going ? 1.15 : 1 + 0.35 * frac;
+  ctx.save();
+  ctx.translate(cx, h * 0.58);
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = going ? 1 : 0.6 + 0.4 * (1 - frac);
+  text(ctx, numeral, 0, 0, 'bold 120px system-ui, sans-serif', going ? '#39ff6a' : '#fff', 'center', 'middle');
+  ctx.restore();
   text(ctx, '3 laps · first across the line wins', cx, cy + 104, '15px system-ui, sans-serif', '#c8ccd4', 'center');
 }
 
@@ -517,12 +563,15 @@ export function render(ctx, race, w, h, time) {
   const player = playerCar(race);
   const speedRatio = Math.min(1, Math.abs(player.speed) / player.def.topSpeed);
 
-  // Camera: follows the player, pulls back a little at speed, shakes on hits.
-  const zoom = 1.02 - speedRatio * 0.2;
+  // Camera: the chase camera from camera.js — close, looking ahead,
+  // pulling back a little at speed. Shake on hits is layered on top.
+  const cam = race.camera;
+  if (cam && !cam.snapped) updateCamera(cam, player, 0, true);
+  const zoom = cam ? cam.zoom : 1;
   const shakeX = race.shake > 0 ? (Math.random() - 0.5) * race.shake : 0;
   const shakeY = race.shake > 0 ? (Math.random() - 0.5) * race.shake : 0;
-  const camX = player.x + shakeX;
-  const camY = player.y + shakeY;
+  const camX = (cam ? cam.x : player.x) + shakeX;
+  const camY = (cam ? cam.y : player.y) + shakeY;
 
   ctx.clearRect(0, 0, w, h);
   ctx.save();
@@ -531,6 +580,7 @@ export function render(ctx, race, w, h, time) {
   ctx.translate(-camX, -camY);
   drawGround(ctx, race);
   drawTrack(ctx, race, time);
+  drawSkidMarks(ctx, race.skidMarks);
   drawParticles(ctx, race);
   // Draw the field far-to-near so the player sits on top.
   const ordered = [...race.cars].sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0));
@@ -543,15 +593,15 @@ export function render(ctx, race, w, h, time) {
     ctx.globalAlpha = (speedRatio - 0.75) * 1.6;
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 2;
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 10; i++) {
       const yy = ((i * 97 + time * 900) % (h + 80)) - 40;
       ctx.beginPath();
       ctx.moveTo(6, yy);
-      ctx.lineTo(6 + 26 * speedRatio, yy + 10);
+      ctx.lineTo(6 + 34 * speedRatio, yy + 10);
       ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(w - 6, h - yy);
-      ctx.lineTo(w - 6 - 26 * speedRatio, h - yy - 10);
+      ctx.lineTo(w - 6 - 34 * speedRatio, h - yy - 10);
       ctx.stroke();
     }
     ctx.restore();

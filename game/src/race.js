@@ -7,6 +7,8 @@ import { CARS, RACE } from './config.js';
 import { buildTrack, gridSlot } from './track.js';
 import { createCar, stepCar, completeLap, collideCars, clampToWorld } from './car.js';
 import { createDriver, autopilot } from './ai.js';
+import { createCamera, updateCamera } from './camera.js';
+import { createSkidMarks, addSkidMarks, updateSkidMarks } from './skidmarks.js';
 import { mulberry32 } from './random.js';
 
 export const STATES = {
@@ -38,6 +40,8 @@ export function createRace(seed = 20261203) {
     countdownLight: 0,
     leaderDistance: 0,
     particles: [],
+    skidMarks: createSkidMarks(),
+    camera: null,
     shake: 0,
     results: null,
     frozen: false,
@@ -76,6 +80,9 @@ export function resetGrid(race) {
   race.raceTime = 0;
   race.leaderDistance = 0;
   race.particles = [];
+  race.skidMarks = createSkidMarks();
+  const player = race.cars.find((car) => car.isPlayer);
+  race.camera = createCamera(player.x, player.y);
   race.results = null;
   race.shake = 0;
   race.message = '';
@@ -83,6 +90,7 @@ export function resetGrid(race) {
 
 export function startRace(race) {
   resetGrid(race);
+  race.camera.snapped = false;
   race.state = STATES.COUNTDOWN;
   race.countdown = RACE.countdownSeconds;
   race.countdownLight = 0;
@@ -209,6 +217,7 @@ export function updateRace(race, input, dt, audio) {
     }
     race.leaderDistance = Math.max(...race.cars.map((c) => c.raceDistance));
     updateParticles(race, dt);
+    updateCamera(race.camera, playerCar(race), dt, false);
     return;
   }
 
@@ -225,6 +234,7 @@ export function updateRace(race, input, dt, audio) {
       for (const car of race.cars) car.lapStartTime = 0;
     }
     updateParticles(race, dt);
+    updateCamera(race.camera, playerCar(race), dt, false);
     return;
   }
 
@@ -232,6 +242,7 @@ export function updateRace(race, input, dt, audio) {
 
   if (race.state === STATES.FINISHED) {
     updateParticles(race, dt);
+    updateCamera(race.camera, playerCar(race), dt, false);
     return;
   }
 
@@ -250,9 +261,11 @@ export function updateRace(race, input, dt, audio) {
       events = stepCar(car, aiControl, dt, race.track);
     }
     spawnParticles(race, car, events);
+    addSkidMarks(race.skidMarks, car);
     clampToWorld(car);
     checkLapAndFinish(race, car);
   }
+  updateSkidMarks(race.skidMarks, dt);
 
   // Car-to-car contact: a nudge, a thud, a little shake.
   for (let i = 0; i < race.cars.length; i++) {
@@ -267,6 +280,7 @@ export function updateRace(race, input, dt, audio) {
   positions(race);
   race.leaderDistance = Math.max(...race.cars.map((c) => c.raceDistance));
   updateParticles(race, dt);
+  updateCamera(race.camera, player, dt, false);
 
   const playerFinished = player.finished;
   const allFinished = race.cars.every((car) => car.finished);

@@ -19,9 +19,29 @@ export const TRACK = {
   width: 96,
   // Samples per Catmull-Rom segment; more samples, smoother ribbon.
   samplesPerSegment: 48,
-  // Boost pads sit at these fractions of the lap distance.
-  boostPads: [0.28, 0.68],
+  // Boost pads sit at these fractions of the lap distance: one on the
+  // long start straight, one on the run back onto it, so both reward
+  // carrying speed rather than sitting in a braking zone.
+  boostPads: [0.1, 0.85],
   boostPadLength: 130,
+};
+
+// Chase camera: close enough that the cars read at a glance, pulling
+// back a little at speed, and looking ahead along the heading so the
+// next corner stays in frame.
+export const CAMERA = {
+  zoomClose: 1.42,
+  zoomFar: 1.22,
+  lookaheadMax: 170,
+  followRate: 6,
+  zoomRate: 3,
+};
+
+// Skid marks: dark tyre lines a drifting car leaves on the ribbon.
+export const SKID = {
+  maxSegments: 600,
+  lifeSeconds: 30,
+  lineWidth: 5,
 };
 
 // Car definitions. Each rival plays differently: top speed, punch out of
